@@ -3,16 +3,107 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Script Hub — Tijaabo</title>
+  <title>Script Hub — Xogta Live-ka ah</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 48px auto; padding: 0 16px; }
-    .card { border: 1px solid #ddd; border-radius: 12px; padding: 20px; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 1050px; margin: 32px auto; padding: 0 16px; background: #f8fafc; color: #0f172a; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    p { margin: 0 0 16px; color: #475569; font-size: 14px; }
+    input { width: 100%; box-sizing: border-box; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { border: 1px solid #e2e8f0; padding: 10px 12px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; white-space: nowrap; }
+    tr:nth-child(even) td { background: #f8fafc; }
+    .status { font-size: 13px; color: #64748b; margin-top: 8px; }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>Script Hub</h1>
-    <p>Mashruuca tijaabada ah ee Vercel wuu shaqaynayaa.</p>
+    <p>Xogta waxay si toos ah (live) uga imanaysaa Google Sheet.</p>
+    <input id="search" type="text" placeholder="Raadi xog..." />
+    <div class="table-wrap">
+      <table id="data-table">
+        <thead id="table-head"></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+    <div id="status" class="status">Waa la soo rarayaa xogta...</div>
   </div>
+
+  <script>
+    const SHEET_ID = "1v6XM8aD4SkGebdgG-wcrUuWFIg25VJ18x41LwF0HC0A";
+    const GID = "282920339";
+    const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
+
+    let allRows = [];
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [], cell = "", inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (ch === '"' && inQuotes && next === '"') { cell += '"'; i++; }
+        else if (ch === '"') { inQuotes = !inQuotes; }
+        else if (ch === ',' && !inQuotes) { row.push(cell); cell = ""; }
+        else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (ch === '\r' && next === '\n') i++;
+          row.push(cell); rows.push(row); row = []; cell = "";
+        } else { cell += ch; }
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      return rows.filter(r => r.some(c => c.trim() !== ""));
+    }
+
+    function render(rows) {
+      const thead = document.getElementById("table-head");
+      const tbody = document.getElementById("table-body");
+      thead.innerHTML = "";
+      tbody.innerHTML = "";
+      if (!rows.length) return;
+
+      const headerRow = document.createElement("tr");
+      rows[0].forEach(h => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+
+      rows.slice(1).forEach(r => {
+        const tr = document.createElement("tr");
+        rows[0].forEach((_, idx) => {
+          const td = document.createElement("td");
+          td.textContent = r[idx] || "";
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function loadSheet() {
+      const status = document.getElementById("status");
+      try {
+        const res = await fetch(CSV_URL);
+        if (!res.ok) throw new Error("Xogta lama furi karin. Hubi in Google Sheet-ku yahay 'Anyone with the link can view'.");
+        const csv = await res.text();
+        allRows = parseCSV(csv);
+        render(allRows);
+        status.textContent = `Wadarta safafka: ${Math.max(0, allRows.length - 1)}`;
+      } catch (err) {
+        status.textContent = err.message;
+      }
+    }
+
+    document.getElementById("search").addEventListener("input", (e) => {
+      const q = e.target.value.toLowerCase().trim();
+      if (!q || !allRows.length) return render(allRows);
+      const filtered = [allRows[0], ...allRows.slice(1).filter(r => r.join(" ").toLowerCase().includes(q))];
+      render(filtered);
+    });
+
+    loadSheet();
+  </script>
 </body>
 </html>
